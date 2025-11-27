@@ -1,0 +1,25 @@
+- Controller (online) present: initial=no | current=yes
+- Canonical controller present: initial=no | current=yes
+- Misstatement traps (json): initial=no | current=yes
+- Affirmatives (json): initial=no | current=yes
+- NL explanations (json): initial=no | current=yes
+- Citator builder tool: initial=no | current=no
+- Hard-100 dataset: initial=no | current=yes
+- LegalBench dataset (smoke): initial=no | current=yes
+- LegalBench mini-runner notebook: initial=no | current=yes
+- QA eval notebook detected: initial=no | current=no
+- CI workflows present: initial=no | current=yes
+- LB CI workflow present: initial=no | current=yes
+- Makefile present: initial=no | current=yes
+- Audit log present: initial=yes | current=yes
+- RBAC skeleton present: initial=no | current=no
+- controller_online.py LOC: initial=0 | current=203
+- controller_canonical.py LOC: initial=0 | current=1
+- Trap patterns count: initial=0 | current=34
+- Affirmative patterns count: initial=0 | current=94
+- Strict hard-100 metrics present: initial=no | current=yes
+- Strict hard-100 overall acc: initial=None | current=0.95
+- Strict hard-100 coverage: initial=None | current=0.95
+- LegalBench overall metrics present: initial=no | current=yes
+- LegalBench overall acc: initial=None | current=0.95
+- LegalBench coverage: initial=None | current=0.95

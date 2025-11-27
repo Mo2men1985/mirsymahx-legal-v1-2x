@@ -1,0 +1,7 @@
+services:
+  mirsyma:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      - MIRSYMA_COMMITTEE_V2=1
+      - MIRSYMA_NLI_PROVIDER=tiny

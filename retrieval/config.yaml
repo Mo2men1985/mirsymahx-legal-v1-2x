@@ -1,0 +1,12 @@
+mode: "${MIRSYMA_RETRIEVER:-bm25}"   # bm25 | embed
+embed:
+  model: "${MIRSYMA_EMBED_MODEL:-e5-small}"    # placeholder name; offline-safe hash embed
+  rerank_model: "${MIRSYMA_RERANK_MODEL:-minilm-cross-encoder}"
+  dim: 384
+  normalize: true
+bm25:
+  k1: 1.2
+  b: 0.75
+timing:
+  samples: 64
+  k: 5

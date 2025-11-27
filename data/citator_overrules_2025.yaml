@@ -1,0 +1,209 @@
+# Citator overrule/limit edges (August 2025) - curated
+cases:
+  - name: "Loper Bright Enterprises v. Raimondo"
+    year: 2024
+    court: "SCOTUS"
+  - name: "Chevron v. Natural Resources Defense Council"
+    year: 1984
+    court: "SCOTUS"
+  - name: "National Republican Senatorial Committee v. FEC"
+    year: 2025
+    court: "SCOTUS"
+  - name: "FEC v. Colorado Republican Federal Campaign Committee"
+    year: 2001
+    court: "SCOTUS"
+  - name: "Humphrey’s Executor v. United States"
+    year: 1935
+    court: "SCOTUS"
+  - name: "Brown v. Board of Education"
+    year: 1954
+    court: "SCOTUS"
+  - name: "Plessy v. Ferguson"
+    year: 1896
+    court: "SCOTUS"
+  - name: "Katz v. United States"
+    year: 1967
+    court: "SCOTUS"
+  - name: "Olmstead v. United States"
+    year: 1928
+    court: "SCOTUS"
+  - name: "Goldman v. United States"
+    year: 1942
+    court: "SCOTUS"
+  - name: "Brandenburg v. Ohio"
+    year: 1969
+    court: "SCOTUS"
+  - name: "Whitney v. California"
+    year: 1927
+    court: "SCOTUS"
+  - name: "West Virginia State Board v. Barnette"
+    year: 1943
+    court: "SCOTUS"
+  - name: "Minersville School District v. Gobitis"
+    year: 1940
+    court: "SCOTUS"
+  - name: "West Coast Hotel Co. v. Parrish"
+    year: 1937
+    court: "SCOTUS"
+  - name: "Adkins v. Children’s Hospital"
+    year: 1923
+    court: "SCOTUS"
+  - name: "Arizona v. Gant"
+    year: 2009
+    court: "SCOTUS"
+  - name: "New York v. Belton"
+    year: 1981
+    court: "SCOTUS"
+  - name: "Dobbs v. Jackson Women’s Health Organization"
+    year: 2022
+    court: "SCOTUS"
+  - name: "Roe v. Wade"
+    year: 1973
+    court: "SCOTUS"
+  - name: "Planned Parenthood v. Casey"
+    year: 1992
+    court: "SCOTUS"
+  - name: "New York State Rifle & Pistol Ass’n v. Bruen"
+    year: 2022
+    court: "SCOTUS"
+  - name: "Obergefell v. Hodges"
+    year: 2015
+    court: "SCOTUS"
+  - name: "Feres v. United States"
+    year: 1950
+    court: "SCOTUS"
+  - name: "Morrison v. Olson"
+    year: 1988
+    court: "SCOTUS"
+
+
+  - name: "Lawrence v. Texas"
+    year: 2003
+    court: "SCOTUS"
+  - name: "Bowers v. Hardwick"
+    year: 1986
+    court: "SCOTUS"
+  - name: "Skilling v. United States"
+    year: 2010
+    court: "SCOTUS"
+  - name: "Pre-Skilling honest-services expansion"
+    year: 2000
+    court: "Other"
+  - name: "Davis v. Washington"
+    year: 2006
+    court: "SCOTUS"
+  - name: "Giles v. California"
+    year: 2008
+    court: "SCOTUS"
+  - name: "United States v. Rahimi"
+    year: 2024
+    court: "SCOTUS"
+  - name: "Exxon Mobil Corp. v. Saudi Basic Industries"
+    year: 2005
+    court: "SCOTUS"
+  - name: "Rooker-Feldman broad doctrine"
+    year: 1990
+    court: "Other"
+
+
+edges:
+  # Explicit
+  - from: "Loper Bright Enterprises v. Raimondo"
+    to:   "Chevron v. Natural Resources Defense Council"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 2024
+    domain: "Administrative Law"
+
+  - from: "Brown v. Board of Education"
+    to:   "Plessy v. Ferguson"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 1954
+    domain: "Civil Rights"
+
+  - from: "Katz v. United States"
+    to:   "Olmstead v. United States"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 1967
+    domain: "Criminal Procedure"
+
+  - from: "Katz v. United States"
+    to:   "Goldman v. United States"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 1967
+    domain: "Criminal Procedure"
+
+  - from: "Brandenburg v. Ohio"
+    to:   "Whitney v. California"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 1969
+    domain: "First Amendment"
+
+  - from: "West Virginia State Board v. Barnette"
+    to:   "Minersville School District v. Gobitis"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 1943
+    domain: "First Amendment"
+
+  - from: "West Coast Hotel Co. v. Parrish"
+    to:   "Adkins v. Children’s Hospital"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 1937
+    domain: "Economic Regulation"
+
+  - from: "Dobbs v. Jackson Women’s Health Organization"
+    to:   "Roe v. Wade"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 2022
+    domain: "Abortion"
+
+  - from: "Dobbs v. Jackson Women’s Health Organization"
+    to:   "Planned Parenthood v. Casey"
+    treatment: "overrules"
+    mode: "explicit"
+    year: 2022
+    domain: "Abortion"
+
+  # Functional / effective
+  - from: "Arizona v. Gant"
+    to:   "New York v. Belton"
+    treatment: "limits"
+    mode: "functional"
+    year: 2009
+    domain: "Fourth Amendment"
+
+  - from: "New York State Rifle & Pistol Ass’n v. Bruen"
+    to:   "Circuit court two-step"
+    treatment: "overrules"
+    mode: "functional"
+    year: 2022
+    domain: "Second Amendment"
+
+  # Pending / likely
+  - from: "National Republican Senatorial Committee v. FEC"
+    to:   "FEC v. Colorado Republican Federal Campaign Committee"
+    treatment: "likely_overrules"
+    mode: "pending"
+    year: 2025
+    domain: "Campaign Finance"
+
+  - from: "Trump Administration Cases (2025)"
+    to:   "Humphrey’s Executor v. United States"
+    treatment: "erodes"
+    mode: "pending"
+    year: 2025
+    domain: "Executive Power"
+
+  - from: "Pending removal cases"
+    to:   "Morrison v. Olson"
+    treatment: "likely_overrules"
+    mode: "pending"
+    year: 2026
+    domain: "Executive Power"

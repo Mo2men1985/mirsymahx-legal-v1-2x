@@ -1,0 +1,36 @@
+batch_processing:
+  enabled: true
+  export_formats:
+  - json
+  - csv
+  results_directory: results/
+  save_results: true
+engine:
+  auto_initialize: true
+  enable_advanced_features: true
+  enable_database_verification: true
+  enable_semantic_analysis: true
+  log_level: INFO
+modern_tools:
+  enabled: true
+  force_mode: true
+  tier: enhanced
+openai:
+  enabled: true
+  max_tokens: 300
+  model: gpt-4
+  temperature: 0
+paths:
+  data_directory: data/
+  models_directory: models/
+  results_directory: results/
+reporting:
+  detailed_trace_analysis: true
+  jupyter_display: true
+  success_rate_calculation: true
+validation:
+  default_jurisdiction: US
+  include_violation_reasons: true
+  return_trace: true
+  show_violation_segments: true
+  timeout_seconds: 30
