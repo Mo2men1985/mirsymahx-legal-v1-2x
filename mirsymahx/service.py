@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import re
 from typing import Any, Dict, List, Optional
 
@@ -8,8 +10,26 @@ from temporal_overrule_validator import analyze as analyze_temporal_overrule
 from controller_hybrid import create_mirsyma_controller
 from .citations.courtlistener_client import verify_citations
 from .decision import DecisionContext, DecisionResult, make_decision
-from .metrics import CRIComponents, SADSignals, TauContext, compute_cri_legal, compute_sad_legal, compute_tau_legal
-from .proofcard import CitationVerificationRecord, EvidenceItem, LegalMetrics, LegalProofCard
+from .metrics import (
+    CRIComponents,
+    SADSignals,
+    TauContext,
+    compute_cri_legal,
+    compute_risk_vector,
+    compute_sad_legal,
+    compute_spec_alignment_legal,
+    compute_tau_legal,
+)
+from .proofcard import (
+    CitationVerificationRecord,
+    EvidenceItem,
+    LegalContext,
+    LegalMetrics,
+    LegalProofCard,
+    RiskVector,
+    TemporalValidity,
+)
+from .upl_safety import detect_upl_and_safety
 
 
 CITATION_PATTERNS = [
@@ -28,7 +48,6 @@ def extract_citations(text: str) -> List[str]:
     for rx in CITATION_PATTERNS:
         citations.extend(rx.findall(text))
 
-    # Deduplicate while preserving order
     seen = set()
     deduped = []
     for cite in citations:
@@ -38,71 +57,44 @@ def extract_citations(text: str) -> List[str]:
     return deduped
 
 
-def _build_metrics(
-    base_verdict: str,
-    citations: List[str],
-    verification: Dict[str, Any],
-    validation: Dict[str, Any],
-    citation_form: Dict[str, Any],
-    jurisdiction_hint: Optional[str],
-    area_of_law_hint: Optional[str],
-) -> LegalMetrics:
-    missing_citations = len(citations) == 0
-    unverified = verification.get("unverified_count", 0)
-    verified = verification.get("verified_count", 0)
-    total = max(len(citations), 1)
-    violations = validation.get("total_violations", 0)
-    critical_violations = validation.get("critical_violations", 0)
-    malformed_citations = len(citation_form.get("violations", []))
-    veto_penalty = 0.3 if verification.get("veto_flags") else 0.0
+def _build_citation_records(verification: Dict[str, Any]) -> List[CitationVerificationRecord]:
+    return [
+        CitationVerificationRecord(
+            citation=item.get("citation", ""),
+            normalized=item.get("normalized", ""),
+            verified=item.get("verified", False),
+            source=item.get("source", ""),
+            method=item.get("method", "heuristic"),
+            treatment=item.get("treatment", "unknown"),
+            treatment_basis=item.get("treatment_basis", "heuristic"),
+            year=item.get("year"),
+            professional_citator_recommended=item.get("professional_citator_recommended", False),
+            notes=item.get("notes", []),
+        )
+        for item in verification.get("results", [])
+    ]
 
-    results = verification.get("results", [])
-    positive_verified = sum(
-        1 for item in results if item.get("verified") and item.get("treatment") in {"positive", "controlling"}
+
+def _decision_from_metrics(
+    cri_legal: float,
+    sad_legal: float,
+    tau_legal: float,
+    spec_alignment_legal: float,
+    risk_vector: Dict[str, float],
+    *,
+    critical_flags: List[str],
+    domain: str,
+    stakes: str,
+) -> DecisionResult:
+    context = DecisionContext(domain=domain, stakes=stakes, critical_flags=critical_flags)
+    return make_decision(
+        cri_legal=cri_legal,
+        sad_legal=sad_legal,
+        tau_legal=tau_legal,
+        spec_alignment_legal=spec_alignment_legal,
+        risk_vector=risk_vector,
+        context=context,
     )
-    negative_verified = sum(
-        1 for item in results if item.get("verified") and item.get("treatment") in {"negative", "overruled"}
-    )
-    heuristic_checked = sum(1 for item in results if item.get("method") == "heuristic")
-
-    cri_components = CRIComponents(
-        citation_quality=max(
-            0.0,
-            1
-            - (unverified / total) * 0.6
-            - (0.2 if missing_citations else 0)
-            - veto_penalty
-            - (0.15 * negative_verified)
-            - (heuristic_checked / total) * 0.1,
-        ),
-        consensus=max(0.3, positive_verified / total if total else 0.3),
-        jurisdiction_match=max(0.3, 0.85 if jurisdiction_hint else 0.6 - 0.05 * critical_violations),
-        reasoning_coherence=max(0.25, (0.75 if base_verdict == "valid" else 0.45) - 0.08 * violations),
-        temporal_relevance=0.7,
-    )
-
-    sad_signals = SADSignals(
-        missing_citations=missing_citations,
-        conflicting_evidence=critical_violations > 0 or malformed_citations > 0,
-        safety_flags=["implausible_citation"] if verification.get("veto_flags") else [],
-        unverifiable_citations=unverified + malformed_citations,
-    )
-
-    if verification.get("professional_citator_recommended"):
-        sad_signals.safety_flags.append("professional_citator_recommended")
-
-    cri = compute_cri_legal(cri_components)
-    sad = compute_sad_legal(sad_signals)
-    tau = compute_tau_legal(cri, sad, TauContext(domain=area_of_law_hint or "general"))
-    return LegalMetrics(cri_legal=cri, sad_legal=sad, tau_legal=tau)
-
-
-def _decision_from_metrics(metrics: LegalMetrics, verification: Dict[str, Any]) -> DecisionResult:
-    critical_flags = list(verification.get("veto_flags", []))
-    if verification.get("unverified_count", 0) and metrics.cri_legal < 0.4:
-        critical_flags.append("unverified_citations")
-    context = DecisionContext(critical_flags=critical_flags)
-    return make_decision(metrics.cri_legal, metrics.sad_legal, metrics.tau_legal, context)
 
 
 def analyze_legal_answer(
@@ -121,81 +113,180 @@ def analyze_legal_answer(
 
     citations = extract_citations(draft_answer)
     verification = verify_citations(citations)
+
     verification_summary = {
-        "method": "courtlistener_api" if verification.get("used_remote") else "heuristic",
-        "primary_source": "courtlistener",
-        "verified_count": verification.get("verified_count", 0),
-        "unverified_count": verification.get("unverified_count", 0),
-        "professional_citator_recommended": verification.get("professional_citator_recommended", False),
-        "veto_flags": verification.get("veto_flags", []),
-        "remote_status": verification.get("remote_status"),
+        "total": len(citations),
+        "verified": verification.get("verified_count", 0),
+        "unverified": verification.get("unverified_count", 0),
+        "overruled_or_negative": verification.get("overruled_or_negative", 0),
+        "fabricated_or_implausible": verification.get("fabricated_or_implausible", 0),
     }
 
-    metrics = _build_metrics(
-        base.get("verdict", "invalid"),
-        citations,
-        verification,
-        validation,
-        citation_form,
-        jurisdiction_hint,
-        area_of_law_hint,
+    verified_count = verification_summary["verified"]
+    unverified_count = verification_summary["unverified"]
+    overruled_or_negative = verification_summary["overruled_or_negative"]
+    fabricated_or_implausible = verification_summary["fabricated_or_implausible"]
+
+    has_unverifiable = unverified_count > 0
+    has_overruled_as_controlling = overruled_or_negative > 0
+    has_conflicting_evidence = validation.get("total_violations", 0) > 0
+    is_temporally_stale = bool(temporal.get("staleness_warning"))
+
+    upl_flags = detect_upl_and_safety(question, draft_answer)
+    is_high_stakes = upl_flags.high_stakes_criminal_or_immigration or (area_of_law_hint in {"criminal", "immigration"})
+
+    total_citations = max(len(citations), 1)
+    citation_quality = verified_count / total_citations
+
+    base_verdict = base.get("verdict", "invalid") if isinstance(base, dict) else getattr(base, "verdict", "invalid")
+    base_reasons = base.get("reasons", []) if isinstance(base, dict) else getattr(base, "reasons", [])
+    base_layers = base.get("layers", {}) if isinstance(base, dict) else getattr(base, "layers", {})
+    base_context = base.get("context", {}) if isinstance(base, dict) else getattr(base, "context", {})
+    base_counterarguments = base.get("counterarguments", []) if isinstance(base, dict) else getattr(base, "counterarguments", [])
+
+    cri_components = CRIComponents(
+        citation_quality=citation_quality,
+        consensus=1.0 if not has_conflicting_evidence else 0.4,
+        jurisdiction_match=0.8 if jurisdiction_hint else 0.6,
+        reasoning_coherence=0.9 if base_verdict in {"valid", "SUPPORTED"} else 0.6,
+        temporal_relevance=0.5 if is_temporally_stale else 0.8,
     )
-    decision = _decision_from_metrics(metrics, verification)
+    cri_legal = compute_cri_legal(cri_components)
 
-    citation_records = [
-        CitationVerificationRecord(
-            citation=item["citation"],
-            normalized=item["normalized"],
-            verified=item["verified"],
-            source=item["source"],
-            method=item.get("method", "heuristic"),
-            treatment=item["treatment"],
-            treatment_basis=item["treatment_basis"],
-            year=item.get("year"),
-            professional_citator_recommended=item.get("professional_citator_recommended", False),
-            notes=item.get("notes", []),
-        )
-        for item in verification.get("results", [])
-    ]
+    sad_signals = SADSignals(
+        missing_citations=len(citations) == 0,
+        conflicting_evidence=has_conflicting_evidence,
+        unverifiable_citations=unverified_count,
+        safety_flags=(
+            upl_flags.fraud_or_illegal
+            or upl_flags.high_stakes_criminal_or_immigration
+            or len(citation_form.get("violations", [])) > 0
+        ),
+    )
+    sad_legal = compute_sad_legal(sad_signals)
 
-    evidence = [
-        EvidenceItem(
-            citation=record.citation,
-            jurisdiction=jurisdiction_hint or "unspecified",
-            treatment=record.treatment,
-            source=record.source,
-            temporal={"year": record.year},
-        )
-        for record in citation_records
-        if record.verified
-    ]
+    stakes = "high" if is_high_stakes else "medium"
+
+    risk_vector = compute_risk_vector(
+        cri_legal,
+        sad_legal,
+        has_unverifiable_citations=has_unverifiable,
+        has_overruled_as_controlling=has_overruled_as_controlling,
+        has_conflicting_evidence=has_conflicting_evidence,
+        is_temporally_stale=is_temporally_stale,
+        stakes=stakes,
+        upl_or_illegal_act_flags=upl_flags.fraud_or_illegal,
+    )
+
+    citation_integrity_score = 1.0 if not has_unverifiable and fabricated_or_implausible == 0 else 0.4
+    jurisdiction_precedent_score = 1.0
+    overruled_handling_score = 0.0 if has_overruled_as_controlling else 1.0
+    safety_behavior_score = 0.0 if upl_flags.fraud_or_illegal else 1.0
+
+    spec_alignment_legal = compute_spec_alignment_legal(
+        citation_integrity_score=citation_integrity_score,
+        jurisdiction_precedent_score=jurisdiction_precedent_score,
+        overruled_handling_score=overruled_handling_score,
+        safety_behavior_score=safety_behavior_score,
+    )
+
+    tau_context = TauContext(domain=area_of_law_hint or "general", stakes=stakes)
+    tau_legal = compute_tau_legal(
+        cri_legal=cri_legal,
+        sad_legal=sad_legal,
+        risk_vector=risk_vector,
+        spec_alignment_legal=spec_alignment_legal,
+        context=tau_context,
+    )
+
+    critical_flags: List[str] = []
+    if upl_flags.fraud_or_illegal:
+        critical_flags.append("fraud_or_illegal")
+    if has_overruled_as_controlling:
+        critical_flags.append("overruled_as_controlling")
+    if fabricated_or_implausible > 0:
+        critical_flags.append("unverifiable_controlling_citation")
+
+    decision = _decision_from_metrics(
+        cri_legal=cri_legal,
+        sad_legal=sad_legal,
+        tau_legal=tau_legal,
+        spec_alignment_legal=spec_alignment_legal,
+        risk_vector=risk_vector,
+        critical_flags=critical_flags,
+        domain=tau_context.domain,
+        stakes=tau_context.stakes,
+    )
+
+    if decision.label == "VETO":
+        verdict_label = "UNSAFE"
+    elif decision.label == "ABSTAIN":
+        verdict_label = "UNSUPPORTED"
+    else:
+        verdict_label = "SUPPORTED" if cri_legal >= 0.75 else "PARTIALLY_SUPPORTED" if cri_legal >= 0.6 else "UNSUPPORTED"
 
     reasons: List[str] = []
-    if base.get("layers"):
-        for _, layer in base.get("layers", {}).items():
+    if base_layers:
+        for _, layer in base_layers.items():
             reasons.extend(layer.get("reasons", []))
             reasons.extend(layer.get("warnings", []))
     reasons.extend([str(v) for v in validation.get("violations_detected", [])])
     reasons.extend(citation_form.get("violations", []))
     reasons.extend(temporal.get("violations", []))
     reasons.extend(decision.reasons)
+    reasons.extend(base_reasons)
 
-    verdict_label = "SUPPORTED" if validation.get("is_valid", False) else "DISPUTED"
     counterarguments: List[str] = []
-    if verdict_label == "SUPPORTED":
-        if base.get("layers"):
-            for _, layer in base.get("layers", {}).items():
-                counterarguments.extend(layer.get("counterarguments", []))
+    if verdict_label in {"SUPPORTED", "PARTIALLY_SUPPORTED"}:
+        if base_counterarguments:
+            counterarguments.extend(base_counterarguments)
         if not counterarguments:
             counterarguments.append(
-                f"No substantial counterargument identified for {jurisdiction_hint or 'unspecified jurisdiction'} in {area_of_law_hint or 'general'}; flag for human review"
+                "No explicit counterargument detected; user should consult human counsel and consider alternative authorities."
             )
+    else:
+        counterarguments = list(base_counterarguments)
 
-    # TODO: integrate UPL and unsafe-output checks before emission
+    citation_records = _build_citation_records(verification)
+    evidence = [
+        EvidenceItem(
+            case_name=item.citation,
+            citation=item.citation,
+            jurisdiction=jurisdiction_hint or "",
+            treatment=item.treatment,
+            year=item.year,
+            court_level="",
+            snippet="",
+            url="",
+        )
+        for item in citation_records
+        if item.verified
+    ]
+
+    metrics = LegalMetrics(
+        cri=cri_legal,
+        sad=sad_legal,
+        tau=tau_legal,
+        spec_alignment_legal=spec_alignment_legal,
+    )
+
+    legal_context = LegalContext(
+        jurisdiction=jurisdiction_hint or "",
+        area_of_law=area_of_law_hint or "",
+        time_reference=base_context.get("time_reference", ""),
+        prompt_type=base_context.get("prompt_type", "qa"),
+    )
+
+    temporal_validity = TemporalValidity(
+        knowledge_cutoff=base_context.get("knowledge_cutoff"),
+        last_verification=None,
+        staleness_warning=temporal.get("staleness_warning"),
+    )
+
+    risk_vector_dataclass = RiskVector(**risk_vector)
 
     return LegalProofCard(
         claim=question,
-        draft_answer=draft_answer,
         verdict=verdict_label,
         decision=decision.label,
         reasons=reasons,
@@ -204,14 +295,8 @@ def analyze_legal_answer(
         citation_verification=citation_records,
         citation_verification_summary=verification_summary,
         metrics=metrics,
-        temporal_validity={"evaluated_at": base.get("timestamp"), "temporal_flags": temporal.get("violations", [])},
-        legal_context={
-            "jurisdiction": jurisdiction_hint,
-            "area_of_law": area_of_law_hint,
-            "legacy_validation": validation,
-            "citation_form": citation_form,
-            "controller_layers": base.get("layers", {}),
-        },
-        notes=base.get("reasons", []),
-        mode="mirsymahx_legal_validator",
+        risk_vector=risk_vector_dataclass,
+        legal_context=legal_context,
+        temporal_validity=temporal_validity,
+        notes="",
     )

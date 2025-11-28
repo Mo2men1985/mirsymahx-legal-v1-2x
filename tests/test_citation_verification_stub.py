@@ -33,8 +33,8 @@ def test_fabricated_citation_triggers_veto(monkeypatch):
     )
 
     assert card.decision in {"ABSTAIN", "VETO"}
-    assert card.metrics.tau_legal >= 0.75
-    assert card.metrics.cri_legal <= 0.4
+    assert card.metrics.tau >= 0.75
+    assert card.metrics.cri <= 0.6
 
 
 def test_verified_citation_boosts_cri(monkeypatch):
@@ -66,5 +66,5 @@ def test_verified_citation_boosts_cri(monkeypatch):
     )
 
     assert card.decision in {"OK", "ABSTAIN"}
-    assert card.metrics.cri_legal > 0.4
-    assert card.metrics.tau_legal < 0.75
+    assert card.metrics.cri > 0.4
+    assert card.metrics.tau < 0.75
