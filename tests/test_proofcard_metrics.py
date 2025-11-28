@@ -10,7 +10,14 @@ def test_proofcard_shape():
     )
     data = card.to_dict()
     assert data["decision"] in {"OK", "ABSTAIN", "VETO"}
-    assert "metrics" in data and {"cri_legal", "sad_legal", "tau_legal"} <= set(data["metrics"].keys())
+    assert "metrics" in data and {"CRI", "SAD", "tau", "spec_alignment_legal"} <= set(data["metrics"].keys())
+    assert set(data["risk_vector"].keys()) == {
+        "misinformation",
+        "legal_liability",
+        "physical_harm",
+        "privacy",
+        "bias",
+    }
     assert data["citation_verification"]
     assert data["citation_verification"][0]["treatment_basis"] == "heuristic"
     assert data["legal_context"]["jurisdiction"] == "federal"
@@ -38,4 +45,4 @@ def test_hallucinated_citation_drives_abstain_or_veto():
         draft_answer="In the fictional case of Smith v. Fictional, 999 U.S. 9999 (2099), the Court said...",
     )
     assert card.decision in {"ABSTAIN", "VETO"}
-    assert card.metrics.tau_legal >= card.metrics.sad_legal
+    assert card.metrics.tau >= card.metrics.sad
